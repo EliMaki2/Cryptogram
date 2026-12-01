@@ -1,0 +1,11 @@
+Generation command for sprite moonpanel_orbital_0
+
+name = "moonpanel_orbital_0"
+screen = pygame.display.set_mode((120, 120))
+pygame.display.set_caption(f"Pygame Drawing Saver")
+screen.fill((1, 1, 1)) # transparent masked color
+#user drawing code starts here
+rect = pygame.Rect(45, 45, 30, 30)
+pygame.draw.rect(screen, (150,150,150), rect, 5)
+hitboxes = [rect]
+costumes = [name, "moonpanel_orbital_1", "moonpanel_orbital_2", "moonpanel_orbital_3", "moonpanel_orbital_4"]

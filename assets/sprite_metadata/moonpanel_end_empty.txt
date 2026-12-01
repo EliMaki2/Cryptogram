@@ -1,0 +1,3 @@
+Hitboxes for sprite moonpanel_end_empty
+hitbox= Left:0, Top:0, Width:50, Height:50
+costume=moonpanel_end_empty

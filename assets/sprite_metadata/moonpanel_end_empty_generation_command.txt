@@ -1,0 +1,12 @@
+Generation command for sprite moonpanel_end_empty
+
+name = "moonpanel_end_empty"
+screen = pygame.display.set_mode((50, 50))
+pygame.display.set_caption(f"Pygame Drawing Saver")
+screen.fill((1, 1, 1)) # transparent masked color
+#user drawing code starts here
+rect = pygame.Rect(0, 0, 50, 50)
+points = ((25, 5), (5, 25), (25, 45), (45, 25))
+pygame.draw.polygon(screen, (50,50,50), points)
+hitboxes = [rect]
+costumes = [name]

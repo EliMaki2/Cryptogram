@@ -1,0 +1,11 @@
+Generation command for sprite moonpanel_start
+
+name = "moonpanel_start"
+screen = pygame.display.set_mode((50, 50))
+pygame.display.set_caption(f"Pygame Drawing Saver")
+screen.fill((1, 1, 1)) # transparent masked color
+#user drawing code starts here
+rect = pygame.Rect(0, 0, 50, 50)
+pygame.draw.circle(screen, (150,150,150), (25, 25), 27)
+hitboxes = [rect]
+costumes = [name]

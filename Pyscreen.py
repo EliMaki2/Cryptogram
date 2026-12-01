@@ -1,4 +1,5 @@
 import pygame
+import math
 
 pygame.init()
 
@@ -30,20 +31,6 @@ window_resize: pygame.Surface = pygame.image.load("assets/window_resize.png")
 window_resize.set_colorkey((1, 1, 1))
 app_template: pygame.Surface = pygame.image.load("assets/app_template.png")
 app_template.set_colorkey((1, 1, 1))
-sprite_template: pygame.Surface = pygame.image.load("assets/sprite_template.png")
-sprite_template.set_colorkey((1, 1, 1))
-file = open("assets/sprite_metadata/sprite_template.txt", "r")
-sprite_template_hitboxes = []
-for line in file.readlines()[1:]:
-    parts = line.strip().split(", ")
-    hitbox = pygame.Rect(
-        int(parts[0].split(":")[1]),
-        int(parts[1].split(":")[1]),
-        int(parts[2].split(":")[1]),
-        int(parts[3].split(":")[1])
-    )
-    sprite_template_hitboxes.append(hitbox)
-file.close()
 
 mouse_down = False
 
@@ -82,57 +69,133 @@ class Vector:
         return (self.x, self.y)
 
 class Sprite:
-    def __init__(self, image, x, y, hitboxes:list[pygame.Rect]=[], scale=1, rotation=0, pivot:tuple[int,int]=(0,0)):
+    def __init__(
+            self, 
+            image, 
+            x, 
+            y, 
+            hitboxes:list[pygame.Rect]=None, 
+            scale=1, 
+            rotation=0, 
+            pivot:tuple[int,int]=(0,0), 
+            scale_x=None, 
+            scale_y=None, 
+            costumes=None):
         self.image = image
         self.x = x
         self.y = y
-        self.scale = scale
+        self.scale_x = scale if scale_x is None else scale_x
+        self.scale_y = scale if scale_y is None else scale_y
+        if self.scale_x <= 0 or self.scale_y <= 0:
+            raise ValueError("Sprite scale factors must be positive")
         self.rotation = rotation
-        self.hitboxes = hitboxes
+        self._original_hitboxes = [hitbox.copy() for hitbox in (hitboxes or [])]
+        self.hitboxes = []
         self.pivot = (self.x + pivot[0], self.y + pivot[1])
+        self._update_hitboxes()
+        self.costumes = costumes
 
-    def draw_loop(self, target_surface):
-        rotated_image = pygame.transform.rotozoom(self.image, self.rotation, self.scale)
+    def _scaled_size(self):
+        return (
+            max(1, round(self.image.get_width() * self.scale_x)),
+            max(1, round(self.image.get_height() * self.scale_y)),
+        )
+
+    def _image_center(self):
         pivot_offset = pygame.math.Vector2(self.pivot[0] - self.x, self.pivot[1] - self.y)
         rotated_offset = pivot_offset.rotate(-self.rotation)
-        rect = rotated_image.get_rect(center=(self.pivot[0] + rotated_offset[0], self.pivot[1] + rotated_offset[1]))
+        return (self.pivot[0] + rotated_offset[0], self.pivot[1] + rotated_offset[1])
+
+    def _update_hitboxes(self):
+        width, height = self._scaled_size()
+        image_width, image_height = self.image.get_size()
+        center = pygame.Rect(0, 0, 0, 0)
+        center.center = self._image_center()
+        hitboxes = []
+        for hitbox in self._original_hitboxes:
+            points = []
+            for x, y in (hitbox.topleft, hitbox.topright, hitbox.bottomleft, hitbox.bottomright):
+                offset = pygame.math.Vector2(
+                    x * width / image_width - width / 2,
+                    y * height / image_height - height / 2,
+                ).rotate(-self.rotation)
+                points.append((center.centerx + offset.x, center.centery + offset.y))
+            left = math.floor(round(min(point[0] for point in points), 9))
+            top = math.floor(round(min(point[1] for point in points), 9))
+            right = math.ceil(round(max(point[0] for point in points), 9))
+            bottom = math.ceil(round(max(point[1] for point in points), 9))
+            hitboxes.append(pygame.Rect(left, top, right - left, bottom - top))
+        self.hitboxes = hitboxes
+
+    def draw_loop(self, target_surface):
+        scaled_image = pygame.transform.smoothscale(self.image, self._scaled_size())
+        rotated_image = pygame.transform.rotozoom(scaled_image, self.rotation, 1)
+        rect = rotated_image.get_rect(center=self._image_center())
         target_surface.blit(rotated_image, rect.topleft)
 
     def rotate(self, angle):
-        rotated_hitboxes = []
         self.rotation += angle
-        for hitbox in self.hitboxes:
-            pivot_offset = pygame.math.Vector2(self.pivot[0] - self.x, self.pivot[1] - self.y)
-            rotated_offset = pivot_offset.rotate(-(self.rotation))
-            rect = hitbox.copy()
-            rect.center = (self.pivot[0] + rotated_offset[0], self.pivot[1] + rotated_offset[1])
-            rotated_hitboxes.append(rect)
-        self.hitboxes = rotated_hitboxes
+        self._update_hitboxes()
 
-    def scale(self, factor):
-        self.scale *= factor
-        scaled_hitboxes = []
-        for hitbox in self.hitboxes:
-            rect = hitbox.copy()
-            rect.width = int(rect.width * factor)
-            rect.height = int(rect.height * factor)
-            rect.center = (self.pivot[0] + (rect.centerx - self.pivot[0]) * factor,
-                           self.pivot[1] + (rect.centery - self.pivot[1]) * factor)
-            scaled_hitboxes.append(rect)
-        self.hitboxes = scaled_hitboxes
-        self.pivot = (self.x + (self.pivot[0] - self.x) * factor, self.y + (self.pivot[1] - self.y) * factor)
+    def change_costume(self, index):
+        if index < 0 or index >= len(self.costumes):
+            raise ValueError("Invalid costume index")
+        self.image = self.costumes[index]
+        self._update_hitboxes()
+
+    def scale(self, factor_x=1, factor_y=None):
+        if factor_y is None:
+            factor_y = factor_x
+        if factor_x <= 0 or factor_y <= 0:
+            raise ValueError("Sprite scale factors must be positive")
+        self.scale_x *= factor_x
+        self.scale_y *= factor_y
+        self._update_hitboxes()
 
     def collide_point(self, point):
         for hitbox in self.hitboxes:
             if hitbox.collidepoint(point):
                 return True
         return False
-    
-    def event_loop(self, event):
-        pass
 
-    def update_loop(self):
-        pass
+def create_sprite(name, x, y, tint=(0,0,0), scale=1, rotation=0, pivot=(0,0), scale_x=None, scale_y=None, costume=0):
+    costumes = []
+    image = pygame.image.load(f"assets/{name}.png")
+    image.set_colorkey((1, 1, 1))
+    image_surface = pygame.Surface(image.get_size(), pygame.SRCALPHA)
+    image_surface.blit(image, (0, 0))
+    tint_surface = pygame.Surface(image.get_size(), pygame.SRCALPHA)
+    tint_surface.fill((*tint, 0))
+    image_surface.blit(tint_surface, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)
+    image = image_surface
+    hitboxes = []
+    file = open(f"assets/sprite_metadata/{name}.txt", "r")
+    for line in file.readlines()[1:]:
+        if line.startswith("hitbox="):
+            parts = line.strip().split(", ")
+            hitbox = pygame.Rect(
+                int(parts[0].split(":")[1]),
+                int(parts[1].split(":")[1]),
+                int(parts[2].split(":")[1]),
+                int(parts[3].split(":")[1])
+            )
+            hitboxes.append(hitbox)
+        elif line.startswith("costume="):
+            costume_image = pygame.image.load(f"assets/{line.strip().split('=')[1]}.png")
+            costume_image.set_colorkey((1, 1, 1))
+            costume_surface = pygame.Surface(costume_image.get_size(), pygame.SRCALPHA)
+            costume_surface.blit(costume_image, (0, 0))
+            tint_surface = pygame.Surface(costume_image.get_size(), pygame.SRCALPHA)
+            tint_surface.fill((*tint, 0))
+            costume_surface.blit(tint_surface, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)
+            costumes.append(costume_surface)
+    file.close()
+    if image not in costumes:
+        costumes.insert(0, image)
+    sprite = Sprite(image, x, y, hitboxes=hitboxes, scale=scale, rotation=rotation, pivot=pivot, scale_x=scale_x, scale_y=scale_y, costumes=costumes)
+    sprite.change_costume(costume)
+    print(f"Created sprite with image {name} at position ({x}, {y}) with hitboxes {hitboxes} and costumes {costumes}, current costume: {costume}")
+    return sprite
 
 class Window:
     def __init__(self, width, height, x, y, draggable=True, resizable=True, closable=True, ui_tint=(100,100,100), sprites: list[Sprite]=[]):
@@ -211,12 +274,6 @@ class Window:
         selection = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
         selection.fill((255, 255, 200, 50))  # Semi-transparent overlay for selection effect
 
-        if self.animation_frame > 100:
-            self.animation_frame = 0
-        self.animation_frame += .5
-        for x in range(2+(self.width)//50):
-            for y in range(2+(self.height)//50):
-                self.screen.blit(screen_background, ((x-2)*50+self.animation_frame, (y-2)*50+1/2*self.animation_frame))
         for sprite in self.sprites:
             sprite.draw_loop(self.screen)
 
@@ -241,8 +298,6 @@ class Window:
             self.x = max(0, min(self.x, target_width - self.width))
         if self.y < 0 or self.y + self.height > target_height:
             self.y = max(0, min(self.y, target_height - self.height))
-        for sprite in self.sprites:
-            sprite.update_loop()
 
     def event_loop(self, event):
         global selected_window, mouse_down
@@ -262,8 +317,6 @@ class Window:
         if event.type == pygame.MOUSEBUTTONUP:
             self.dragging = False
             self.resizing = False
-        for sprite in self.sprites:
-            sprite.event_loop(event)
 
 windows:list[Window] = []
 selected_window: Window | None = None
@@ -379,7 +432,7 @@ def draw_screen_loop(target_surface, width_scale, height_scale):
 if __name__ == "__main__":
     running = True
     clock = pygame.time.Clock()
-    sprite_temp = Sprite(sprite_template, 50, 50, sprite_template_hitboxes)
+    sprite_temp = create_sprite("sprite_template", 50, 50, tint=(50,100,50))
     windows.append(Window(500, 500, 500, 500, ui_tint=(150,150,150)))
     windows.append(Window(100, 100, 100, 100, ui_tint=(200,100,100), sprites=[sprite_temp]))
     windows.append(Window(200, 200, 150, 150, ui_tint=(100,200,100)))

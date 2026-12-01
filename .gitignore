@@ -225,4 +225,3 @@ __marimo__/
 
 # Savedata and Usermade files
 savedata/current_run.txt
-assets/pygame_drawing_saver.py

@@ -1,0 +1,4 @@
+Hitboxes for sprite moonpanel_cell_empty
+hitbox= Left:0, Top:0, Width:40, Height:40
+costume=moonpanel_cell_empty
+costume=moonpanel_cell_full
