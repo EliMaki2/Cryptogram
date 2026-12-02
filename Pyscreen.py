@@ -152,14 +152,6 @@ class Sprite:
 
 def create_sprite(name, x, y, tint=(0,0,0), scale=1, rotation=0, pivot=(0,0), scale_x=None, scale_y=None, costume=0):
     costumes = []
-    image = pygame.image.load(f"assets/sprite_images/{name}.png")
-    image.set_colorkey((1, 1, 1))
-    image_surface = pygame.Surface(image.get_size(), pygame.SRCALPHA)
-    image_surface.blit(image, (0, 0))
-    tint_surface = pygame.Surface(image.get_size(), pygame.SRCALPHA)
-    tint_surface.fill((*tint, 0))
-    image_surface.blit(tint_surface, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)
-    image = image_surface
     hitboxes = []
     file = open(f"assets/sprite_metadata/{name}.txt", "r")
     for line in file.readlines()[1:]:
@@ -182,10 +174,15 @@ def create_sprite(name, x, y, tint=(0,0,0), scale=1, rotation=0, pivot=(0,0), sc
             costume_surface.blit(tint_surface, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)
             costumes.append(costume_surface)
     file.close()
-    if image not in costumes:
-        costumes.insert(0, image)
+    image = costumes[costume]
+    image.set_colorkey((1, 1, 1))
+    image_surface = pygame.Surface(image.get_size(), pygame.SRCALPHA)
+    image_surface.blit(image, (0, 0))
+    tint_surface = pygame.Surface(image.get_size(), pygame.SRCALPHA)
+    tint_surface.fill((*tint, 0))
+    image_surface.blit(tint_surface, (0, 0), special_flags=pygame.BLEND_RGBA_ADD)
+    image = image_surface
     sprite = Sprite(image, x, y, hitboxes=hitboxes, scale=scale, rotation=rotation, pivot=pivot, scale_x=scale_x, scale_y=scale_y, costumes=costumes)
-    sprite.change_costume(costume)
     print(f"Created sprite with image {name} at position ({x}, {y}) with hitboxes {hitboxes} and costumes {costumes}, current costume: {costume}")
     return sprite
 
@@ -313,10 +310,10 @@ class Window:
             self.y = max(0, min(self.y, target_height - self.height))
         if self.detail_toggle:
             for key in self.ui_elements:
-                self.ui_elements[key].change_costume(2)
+                self.ui_elements[key].change_costume(1)
         else:
             for key in self.ui_elements:
-                self.ui_elements[key].change_costume(1)
+                self.ui_elements[key].change_costume(0)
 
     def event_loop(self, event):
         global selected_window, mouse_down

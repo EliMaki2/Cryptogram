@@ -1,0 +1,11 @@
+hitbox= Left:20, Top:20, Width:80, Height:80
+costume=moonpanel_orbit0
+costume=moonpanel_orbit0_flashing
+costume=moonpanel_orbit1
+costume=moonpanel_orbit1_flashing
+costume=moonpanel_orbit2
+costume=moonpanel_orbit2_flashing
+costume=moonpanel_orbit3
+costume=moonpanel_orbit3_flashing
+costume=moonpanel_orbit4
+costume=moonpanel_orbit4_flashing
