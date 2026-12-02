@@ -1,0 +1,7 @@
+{
+    "Puzzles":{
+        "moonpanel_cryptogram":[5, "Moonpanel", "A panel imbued with moonlight,\ngrants a reward when the correct path is found", -1],
+        "huegrid_cryptogram":[40, "Huegrid", "A vibrantly colored grid,\ngrants a reward when the tiles are correctly arranged", -1],
+        "cypher_cryptogram":[300]
+    }
+}
