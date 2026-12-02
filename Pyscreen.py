@@ -15,22 +15,10 @@ print(f"User screen size: width={user_width}, height={user_height}, target_width
 
 screen = pygame.display.set_mode((target_width*width_ratio, target_height*height_ratio))
 
-screen_background: pygame.Surface = pygame.image.load("assets/screen_background.png")
-screen_background.set_colorkey((1, 1, 1))
-window_leftbar: pygame.Surface = pygame.image.load("assets/window_leftbar.png")
-window_leftbar.set_colorkey((1, 1, 1))
-window_rightbar: pygame.Surface = pygame.image.load("assets/window_rightbar.png")
-window_rightbar.set_colorkey((1, 1, 1))
-window_bottombar: pygame.Surface = pygame.image.load("assets/window_bottombar.png")
-window_bottombar.set_colorkey((1, 1, 1))
-window_topbar: pygame.Surface = pygame.image.load("assets/window_topbar.png")
-window_topbar.set_colorkey((1, 1, 1))
-window_close_button: pygame.Surface = pygame.image.load("assets/window_close_button.png")
-window_close_button.set_colorkey((1, 1, 1))
-window_resize: pygame.Surface = pygame.image.load("assets/window_resize.png")
-window_resize.set_colorkey((1, 1, 1))
-app_template: pygame.Surface = pygame.image.load("assets/app_template.png")
-app_template.set_colorkey((1, 1, 1))
+def import_image(name, colorkey=(1, 1, 1)):
+    image = pygame.image.load(f"assets/{name}.png")
+    image.set_colorkey(colorkey)
+    return image
 
 mouse_down = False
 
@@ -91,9 +79,13 @@ class Sprite:
         self.rotation = rotation
         self._original_hitboxes = [hitbox.copy() for hitbox in (hitboxes or [])]
         self.hitboxes = []
-        self.pivot = (self.x + pivot[0], self.y + pivot[1])
+        self.pivot_offset = pivot
         self._update_hitboxes()
         self.costumes = costumes
+
+    @property
+    def pivot(self):
+        return (self.x + self.pivot_offset[0], self.y + self.pivot_offset[1])
 
     def _scaled_size(self):
         return (
@@ -160,7 +152,7 @@ class Sprite:
 
 def create_sprite(name, x, y, tint=(0,0,0), scale=1, rotation=0, pivot=(0,0), scale_x=None, scale_y=None, costume=0):
     costumes = []
-    image = pygame.image.load(f"assets/{name}.png")
+    image = pygame.image.load(f"assets/sprite_images/{name}.png")
     image.set_colorkey((1, 1, 1))
     image_surface = pygame.Surface(image.get_size(), pygame.SRCALPHA)
     image_surface.blit(image, (0, 0))
@@ -181,7 +173,7 @@ def create_sprite(name, x, y, tint=(0,0,0), scale=1, rotation=0, pivot=(0,0), sc
             )
             hitboxes.append(hitbox)
         elif line.startswith("costume="):
-            costume_image = pygame.image.load(f"assets/{line.strip().split('=')[1]}.png")
+            costume_image = pygame.image.load(f"assets/sprite_images/{line.strip().split('=')[1]}.png")
             costume_image.set_colorkey((1, 1, 1))
             costume_surface = pygame.Surface(costume_image.get_size(), pygame.SRCALPHA)
             costume_surface.blit(costume_image, (0, 0))
@@ -198,7 +190,7 @@ def create_sprite(name, x, y, tint=(0,0,0), scale=1, rotation=0, pivot=(0,0), sc
     return sprite
 
 class Window:
-    def __init__(self, width, height, x, y, draggable=True, resizable=True, closable=True, ui_tint=(100,100,100), sprites: list[Sprite]=[]):
+    def __init__(self, width, height, x, y, draggable=True, resizable=True, closable=True, detailable=True, ui_tint=(200,200,200), sprites: dict[str, list[Sprite]]={}):
         self.width = width
         self.height = height
         self.x = x
@@ -212,9 +204,12 @@ class Window:
         self.resizing = False
         self.draggable = draggable
         self.resizable = resizable
+        self.detail_toggle = False
+        self.detailable = detailable
         self.drag_offset = (0, 0)
         self.animation_frame = 0
         self.ui_tint = ui_tint
+        self.ui_elements = {"topbar": create_sprite("window_topbar", 0, 0), "rightbar": create_sprite("window_rightbar", 0, 0), "leftbar": create_sprite("window_leftbar", 0, 0), "bottombar": create_sprite("window_bottombar", 0, 0), "resize_button": create_sprite("window_resize_button", 0, 0), "close_button": create_sprite("window_close_button", 0, 0), "detail_button": create_sprite("window_detail_button", 0, 0)}
 
     def get_screen(self):
         return self.screen
@@ -253,29 +248,47 @@ class Window:
             return False
         return True
 
+    def is_in_detail_button(self, position):
+        if not self.is_in_screen(position):
+            return False
+        if not self.is_in_topbar(position):
+            return False
+        local_x, local_y = self.get_position_local(position)
+        if local_x < self.width - 70 or local_x >= self.width-40:  # Assuming detail button is 30x30 pixels at top-right, next to close button
+            return False
+        if local_y < 0 or local_y >= 30:
+            return False
+        return True
+
     def get_position_local(self, position):
+        position = point_to_logical(position)
         local_x = position[0] - self.x
         local_y = position[1] - self.y
         return (local_x, local_y)
 
     def draw_loop(self, target_surface):
+        self.screen.fill((0, 0, 0))
         ui = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
-        for width in range(1+(self.width//500)):
-            ui.blit(window_topbar, (width*500, 0))
-            ui.blit(window_bottombar, (width*500, self.height - window_bottombar.get_height()))
         for height in range(1+(self.height//500)):
-            ui.blit(window_leftbar, (0, height*500))
-            ui.blit(window_rightbar, (self.width - window_rightbar.get_width(), height*500))
+            ui.blit(self.ui_elements["leftbar"].image, (0, height*500))
+            ui.blit(self.ui_elements["rightbar"].image, (self.width - self.ui_elements["rightbar"].image.get_width(), height*500))
+        for width in range(1+(self.width//500)):
+            ui.blit(self.ui_elements["topbar"].image, (width*500, 0))
+            ui.blit(self.ui_elements["bottombar"].image, (width*500, self.height - self.ui_elements["bottombar"].image.get_height()))
+        if self.detailable:
+            ui.blit(self.ui_elements["detail_button"].image, (self.width - self.ui_elements["detail_button"].image.get_width(), 0))
         if self.closable:
-            ui.blit(window_close_button, (self.width - window_close_button.get_width(), 0))
+            ui.blit(self.ui_elements["close_button"].image, (self.width - self.ui_elements["close_button"].image.get_width(), 0))
         if self.resizable:
-            ui.blit(window_resize, (self.width - window_resize.get_width(), self.height - window_resize.get_height()))
+            ui.blit(self.ui_elements["resize_button"].image, (self.width - self.ui_elements["resize_button"].image.get_width(), self.height - self.ui_elements["resize_button"].image.get_height()))
         ui.fill(self.ui_tint, special_flags=pygame.BLEND_RGB_MULT)
         selection = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
         selection.fill((255, 255, 200, 50))  # Semi-transparent overlay for selection effect
 
-        for sprite in self.sprites:
-            sprite.draw_loop(self.screen)
+        for key in self.sprites:
+            for sprite in self.sprites[key]:
+                sprite = sprite[0]
+                sprite.draw_loop(self.screen)
 
         self.screen.blit(ui, (0, 0))
         if self.selected:
@@ -298,20 +311,28 @@ class Window:
             self.x = max(0, min(self.x, target_width - self.width))
         if self.y < 0 or self.y + self.height > target_height:
             self.y = max(0, min(self.y, target_height - self.height))
+        if self.detail_toggle:
+            for key in self.ui_elements:
+                self.ui_elements[key].change_costume(2)
+        else:
+            for key in self.ui_elements:
+                self.ui_elements[key].change_costume(1)
 
     def event_loop(self, event):
         global selected_window, mouse_down
         mouse_pos = pygame.mouse.get_pos()
-        mouse_pos = point_to_logical(mouse_pos)
         if event.type == pygame.MOUSEBUTTONDOWN:
             if self.is_in_topbar(mouse_pos) and self.draggable:
-                drag_x = self.x - mouse_pos[0]
-                drag_y = self.y - mouse_pos[1]
+                mouse_local = point_to_logical(mouse_pos)
+                drag_x = self.x - mouse_local[0]
+                drag_y = self.y - mouse_local[1]
                 if not self.dragging:
                     self.drag_offset = (drag_x, drag_y)
                 self.dragging = True
             if self.is_in_resize_button(mouse_pos) and self.resizable:
                 self.resizing = True
+            if self.is_in_detail_button(mouse_pos) and self.detailable:
+                self.detail_toggle = not self.detail_toggle
             if self.is_in_close_button(mouse_pos) and self.closable:
                 self.closing = True
         if event.type == pygame.MOUSEBUTTONUP:
@@ -339,6 +360,9 @@ class App:
             return True
         return False 
 
+    def open_window(self):
+        windows.append(Window(self.window_to_open.width, self.window_to_open.height, self.window_to_open.x, self.window_to_open.y, ui_tint=self.window_to_open.ui_tint))
+
     def draw_loop(self,screen:pygame.Surface):
         image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
         image.blit(self.image, (0, 0))
@@ -360,15 +384,7 @@ class App:
             if self.is_in_app(mouse_pos):
                 if not self.clicked:
                     if self.double_click_time > 0:
-                        if self.single_open:
-                            if self.window_to_open in windows:
-                                self.window_to_open.closing = False
-                                put_item_on_top(windows, self.window_to_open)
-                            else:
-                                self.window_to_open.closing = False
-                                windows.append(self.window_to_open)
-                        else:
-                            windows.append(Window(self.window_to_open.width, self.window_to_open.height, self.window_to_open.x, self.window_to_open.y, ui_tint=self.window_to_open.ui_tint))
+                        self.open_window()
                         self.double_click_time = 0
                     else:
                         self.double_click_time = 30
@@ -396,7 +412,7 @@ def event_screen_loop(event):
     for window in windows:
         if selected_window != window:
             if event.type == pygame.MOUSEBUTTONDOWN:
-                if window.is_in_screen(point_to_logical(event.pos)):
+                if window.is_in_screen(event.pos):
                     selected_window = window
                     put_item_on_top(windows, window)
             continue
@@ -432,12 +448,10 @@ def draw_screen_loop(target_surface, width_scale, height_scale):
 if __name__ == "__main__":
     running = True
     clock = pygame.time.Clock()
-    sprite_temp = create_sprite("sprite_template", 50, 50, tint=(50,100,50))
-    windows.append(Window(500, 500, 500, 500, ui_tint=(150,150,150)))
-    windows.append(Window(100, 100, 100, 100, ui_tint=(200,100,100), sprites=[sprite_temp]))
-    windows.append(Window(200, 200, 150, 150, ui_tint=(100,200,100)))
-    windows.append(Window(300, 300, 200, 200, ui_tint=(100,100,200)))
-    apps.append(App(app_template, Window(100, 100, 100, 100, ui_tint=(200,100,200)), 50, 50))
+    windows.append(Window(500, 500, 500, 500))
+    windows.append(Window(100, 100, 100, 100))
+    windows.append(Window(200, 200, 150, 150))
+    windows.append(Window(300, 300, 200, 200))
     while running:
         update_screen_loop()
         draw_screen_loop(screen, width_ratio, height_ratio)

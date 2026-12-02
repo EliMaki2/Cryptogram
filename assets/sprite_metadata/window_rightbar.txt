@@ -1,0 +1,3 @@
+hitbox= Left:495, Top:0, Width:5, Height:500
+costume=window_rightbar
+costume=window_rightbar_detailed

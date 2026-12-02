@@ -1,0 +1,3 @@
+hitbox= Left:440, Top:0, Width:30, Height:30
+costume=window_detail_button
+costume=window_detail_button_detailed

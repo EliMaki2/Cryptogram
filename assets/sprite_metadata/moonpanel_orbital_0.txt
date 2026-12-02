@@ -1,7 +1,0 @@
-Hitboxes for sprite moonpanel_orbital_0
-hitbox= Left:45, Top:45, Width:30, Height:30
-costume=moonpanel_orbital_0
-costume=moonpanel_orbital_1
-costume=moonpanel_orbital_2
-costume=moonpanel_orbital_3
-costume=moonpanel_orbital_4

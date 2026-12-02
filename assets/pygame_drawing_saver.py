@@ -1,64 +1,186 @@
 import pygame
 
-def save_surface_to_file(surface, file_path, sprite=False, hitboxes: list[pygame.Rect]=None, save_generation_command=False, costume: list[str]=None):
-    name = file_path.split("/")[-1]
-    name = name.replace(".png", "")
-    if sprite:
-        if hitboxes:
-            data_file_path = file_path.replace(".png", ".txt")
-            data_file_path = data_file_path.split("/")
-            data_file_path[1:-1] = ["sprite_metadata"]
-            data_file_path[-1] = data_file_path[-1]
-            data_file_path = "/".join(data_file_path)
-            file = open(data_file_path, "w")
-            file.write(f"Hitboxes for sprite {name}\n")
-            for hitbox in hitboxes:
-                file.write(f"hitbox= Left:{hitbox.x}, Top:{hitbox.y}, Width:{hitbox.width}, Height:{hitbox.height}\n")
-        if costume:
-            for c in costume:
-                file.write(f"costume={c}\n")
-            file.close()
-        if save_generation_command:
-            current = open("assets/pygame_drawing_saver.py", "r")
-            current_code = []
-            generation_command = False
-            for line in current:
-                if "#END WRITING GENERATION COMMAND" in line:
-                    generation_command = False
-                    continue
-                if generation_command:
-                    if line.strip() == "":
-                        continue
-                    current_code.append(line)
-                if "#BEGIN WRITING GENERATION COMMAND" in line:
-                    #END WRITING GENERATION COMMAND
-                    generation_command = True
-                    continue
-            current.close()
-            command_file_path = file_path.replace(".png", "_generation_command.txt")
-            command_file_path = command_file_path.split("/")
-            command_file_path[-1] = "sprite_metadata/" + command_file_path[-1]
-            command_file_path = "/".join(command_file_path)
-            file = open(command_file_path, "w")
-            file.write(f"Generation command for sprite {name}\n\n")
-            for line in current_code:
-                file.write(line)
-            file.close()
+def save_surface(surface, name):
+    file_path = f"assets/sprite_images/{name}.png"
     pygame.image.save(surface, file_path)
-    print(f"{name} saved to {file_path}")
+    print(f"Surface saved to {file_path}")
 
-#BEGIN WRITING GENERATION COMMAND
-name = "moonpanel_path_full"
-screen = pygame.display.set_mode((100, 20))
-pygame.display.set_caption(f"Pygame Drawing Saver")
-screen.fill((1, 1, 1)) # transparent masked color
-#user drawing code starts here
-rect = pygame.Rect(15, 5, 70, 10)
-pygame.draw.rect(screen, (150,150,150), rect)
-hitboxes = [rect]
-costumes = [name, "moonpanel_path_full", "moonpanel_path_empty_gap"]
-#END WRITING GENERATION COMMAND
-pygame.display.flip()
-#save_surface_to_file(screen, f"assets/{name}.png", True, hitboxes, True, costume=costumes)
-save_surface_to_file(screen, f"assets/{name}.png")
-pygame.quit()
+def save_metadata(name, hitboxes: list[pygame.Rect]=[], costumes: list[str]=[]):
+    file_path = f"assets/sprite_metadata/{name}.txt"
+    file = open(file_path, "w")
+    if hitboxes:
+        for hitbox in hitboxes:
+            file.write(f"hitbox= Left:{hitbox.x}, Top:{hitbox.y}, Width:{hitbox.width}, Height:{hitbox.height}\n")
+    if costumes:
+        for costume in costumes:
+            file.write(f"costume={costume}\n")
+    file.close()
+    print(f"Metadata saved to {file_path}")
+
+def save_generation_command(name, Indexes:tuple[int, int]=None, comments:tuple[str, str]=None):
+    if not (Indexes is None and comments is None):
+        print(f"Saving Generation with lines: {Indexes} and comments: {comments}")
+        file_path = f"assets/sprite_commands/{name}.txt"
+        file = open(file_path, "w")
+        current = open(f"assets/pygame_drawing_saver.py", "r")
+        lines = current.readlines()
+        current.close()
+        if not comments == None and Indexes == None:
+            print(f"Searching for comments: {comments}")
+            recording = False
+            for line in lines:
+                if line.strip() == comments[0].strip():
+                    recording = True
+                    print(f"Found starting comment: {comments[0]}")
+                elif line.strip() == comments[1].strip():
+                    recording = False
+                    print(f"Found ending comment: {comments[1]}")
+                elif recording:
+                    file.write(line)
+        if not Indexes == None and comments == None:
+            print(f"Searching for lines: {Indexes}")
+            starting_line, ending_line = Indexes
+            for i in range(starting_line-1, ending_line):
+                file.write(lines[i])
+        file.close()
+        print(f"Generation command saved to {file_path}")
+
+def reset_screen(screen, width=None, height=None):
+    if width is not None and height is not None:
+        screen = pygame.display.set_mode((width, height))
+    screen.fill((1, 1, 1))
+    return screen
+
+#Screen Sprites Start
+# Draws and saves all window elements
+screen = reset_screen(pygame.display.set_mode((500, 500)))
+rect = pygame.Rect(0, 0, 500, 30)
+rect2 = pygame.Rect(0, 0, 500, 8)
+rect3 = pygame.Rect(0, 26, 500, 4)
+pygame.draw.rect(screen, (200, 200, 200), rect)
+save_surface(screen, "window_topbar")
+pygame.draw.rect(screen, (50, 50, 50), rect2)
+pygame.draw.rect(screen, (50, 50, 50), rect3)
+save_surface(screen, "window_topbar_detailed")
+save_metadata("window_topbar", hitboxes=[rect], costumes=["window_topbar", "window_topbar_detailed"])
+
+screen = reset_screen(screen)
+rect = pygame.Rect(0, 0, 5, 500)
+rect2 = pygame.Rect(0, 0, 3, 500)
+pygame.draw.rect(screen, (200, 200, 200), rect)
+save_surface(screen, "window_leftbar")
+pygame.draw.rect(screen, (50, 50, 50), rect2)
+save_surface(screen, "window_leftbar_detailed")
+save_metadata("window_leftbar", hitboxes=[rect], costumes=["window_leftbar", "window_leftbar_detailed"])
+
+screen = reset_screen(screen)
+rect = pygame.Rect(0, 495, 500, 5)
+rect2 = pygame.Rect(0, 497, 500, 3)
+pygame.draw.rect(screen, (200, 200, 200), rect)
+save_surface(screen, "window_bottombar")
+pygame.draw.rect(screen, (50, 50, 50), rect2)
+save_surface(screen, "window_bottombar_detailed")
+save_metadata("window_bottombar", hitboxes=[rect], costumes=["window_bottombar", "window_bottombar_detailed"])
+
+screen = reset_screen(screen)
+rect = pygame.Rect(495, 0, 5, 500)
+rect2 = pygame.Rect(497, 0, 3, 500)
+pygame.draw.rect(screen, (200, 200, 200), rect)
+save_surface(screen, "window_rightbar")
+pygame.draw.rect(screen, (50, 50, 50), rect2)
+save_surface(screen, "window_rightbar_detailed")
+save_metadata("window_rightbar", hitboxes=[rect], costumes=["window_rightbar", "window_rightbar_detailed"])
+
+screen = reset_screen(screen)
+rect = pygame.Rect(470, 0, 30, 30)
+pygame.draw.rect(screen, (200, 100, 100), rect)
+pygame.draw.line(screen, (250, 150, 150), (475, 5), (495, 25), 2)
+pygame.draw.line(screen, (250, 150, 150), (495, 5), (475, 25), 2)
+save_surface(screen, "window_close_button")
+pygame.draw.rect(screen, (180, 80, 80), rect, 3)
+pygame.draw.line(screen, (250, 200, 200), (475, 5), (495, 25), 4)
+pygame.draw.line(screen, (250, 200, 200), (495, 5), (475, 25), 4)
+save_surface(screen, "window_close_button_detailed")
+save_metadata("window_close_button", hitboxes=[rect], costumes=["window_close_button", "window_close_button_detailed"])
+
+screen = reset_screen(screen)
+rect = pygame.Rect(470, 470, 30, 30)
+pygame.draw.rect(screen, (100, 100, 100), rect)
+pygame.draw.line(screen, (250, 250, 250), (500, 470), (470, 500), 2)
+pygame.draw.line(screen, (250, 250, 250), (500, 480), (480, 500), 2)
+pygame.draw.line(screen, (250, 250, 250), (500, 490), (490, 500), 2)
+save_surface(screen, "window_resize_button")
+screen = reset_screen(screen)
+pygame.draw.line(screen, (250, 250, 250), (500, 470), (470, 500), 2)
+pygame.draw.line(screen, (250, 250, 250), (500, 480), (480, 500), 2)
+pygame.draw.line(screen, (250, 250, 250), (500, 490), (490, 500), 2)
+save_surface(screen, "window_resize_button_transparent")
+save_metadata("window_resize_button", hitboxes=[rect], costumes=["window_resize_button", "window_resize_button_transparent"])
+
+screen = reset_screen(screen)
+rect = pygame.Rect(440, 0, 30, 30)
+inner_rect = pygame.Rect(445, 5, 20, 20)
+small_rect = pygame.Rect(452, 12, 6, 6)
+pygame.draw.rect(screen, (100, 100, 100), rect)
+pygame.draw.rect(screen, (200, 200, 200), inner_rect, 2)
+save_surface(screen, "window_detail_button")
+pygame.draw.rect(screen, (200, 200, 200), small_rect)
+pygame.draw.rect(screen, (50, 50, 50), rect, 2)
+save_surface(screen, "window_detail_button_detailed")
+save_metadata("window_detail_button", hitboxes=[rect], costumes=["window_detail_button", "window_detail_button_detailed"])
+#Screen Sprites End
+save_generation_command("screen_sprites", comments = ("#Screen Sprites Start", "#Screen Sprites End"))
+
+#Moonpanel Sprites Start
+screen = reset_screen(screen, 30, 30)
+rect = pygame.Rect(0, 0, 30, 30)
+pygame.draw.circle(screen, (50, 50, 50), (15, 15), 15)
+save_surface(screen, "moonpanel_cell_empty")
+pygame.draw.circle(screen, (200, 200, 200), (15, 15), 15)
+save_surface(screen, "moonpanel_cell_full")
+save_metadata("moonpanel_cell", hitboxes=[rect], costumes=["moonpanel_cell_empty", "moonpanel_cell_full"])
+
+screen = reset_screen(screen, 40, 40)
+rect = pygame.Rect(0, 0, 40, 40)
+points = [(5, 20), (20, 5), (35, 20), (20, 35)]
+pygame.draw.polygon(screen, (50, 50, 50), points)
+save_surface(screen, "moonpanel_end_empty")
+pygame.draw.polygon(screen, (200, 200, 200), points)
+save_surface(screen, "moonpanel_end_full")
+save_metadata("moonpanel_end", hitboxes=[rect], costumes=["moonpanel_end_empty", "moonpanel_end_full"])
+
+screen = reset_screen(screen, 40, 40)
+rect = pygame.Rect(0, 0, 40, 40)
+pygame.draw.circle(screen, (50, 50, 50), (20, 20), 25)
+save_surface(screen, "moonpanel_start_empty")
+pygame.draw.circle(screen, (200, 200, 200), (20, 20), 25)
+save_surface(screen, "moonpanel_start_full")
+save_metadata("moonpanel_start", hitboxes=[rect], costumes=["moonpanel_start_empty", "moonpanel_start_full"])
+
+screen = reset_screen(screen, 120, 30)
+rect = pygame.Rect(15, 10, 60, 10)
+pygame.draw.rect(screen, (50, 50, 50), rect)
+save_surface(screen, "moonpanel_path_empty")
+pygame.draw.rect(screen, (200, 200, 200), rect)
+save_surface(screen, "moonpanel_path_full")
+screen = reset_screen(screen, 120, 30)
+rect1 = pygame.Rect(15, 10, 20, 10)
+rect2 = pygame.Rect(55, 10, 20, 10)
+pygame.draw.rect(screen, (50, 50, 50), rect1)
+pygame.draw.rect(screen, (50, 50, 50), rect2)
+save_surface(screen, "moonpanel_path_gap")
+save_metadata("moonpanel_path", hitboxes=[rect], costumes=["moonpanel_path_empty", "moonpanel_path_full", "moonpanel_path_gap"])
+
+screen = reset_screen(screen, 30, 30)
+rect = pygame.Rect(0, 0, 30, 30)
+pygame.draw.circle(screen, (5, 5, 5), (15, 15), 8)
+save_surface(screen, "moonpanel_dot")
+pygame.draw.circle(screen, (100, 5, 5), (15, 15), 8)
+save_surface(screen, "moonpanel_dot_flashing")
+save_metadata("moonpanel_dot", hitboxes=[rect], costumes=["moonpanel_dot", "moonpanel_dot_flashing"])
+
+screen = reset_screen(screen, 120, 120)
+rect = pygame.Rect(20, 20, 80, 80)
+orbit_lone = pygame.Rect(45, 45, 30, 30)
+orbit_half1 = pygame.Rect(30, 45, 25, 30)
+orbit_half2 = pygame.Rect(60, 45, 25, 30)
