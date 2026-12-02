@@ -2,6 +2,7 @@
 deactive_color = (50, 50, 50)
 active_color = (200, 200, 200)
 error_color = (100, 30, 30)
+dim_color = (20, 20, 20)
 black_color = (5, 5, 5)
 
 screen = reset_screen(screen, 20, 20)
@@ -114,3 +115,15 @@ points = [(5, 20), (20, 5), (35, 20), (20, 35)]
 pygame.draw.polygon(screen, active_color, points, 3)
 save_surface(screen, "moonpanel_movement_end_animation") 
 save_metadata("moonpanel_movement_animation", hitboxes=[rect], costumes=["moonpanel_movement_avalible_animation", "moonpanel_movement_undo_animation", "moonpanel_movement_start_animation", "moonpanel_movement_end_animation"])
+
+screen = reset_screen(screen, 100, 100)
+rect = pygame.Rect(0, 0, 100, 100)
+rect2 = pygame.Rect(50, 0, 50, 50)
+rect3 = pygame.Rect(0, 50, 50, 50)
+pygame.draw.rect(screen, dim_color, rect)
+pygame.draw.rect(screen, black_color, rect2)
+pygame.draw.rect(screen, black_color, rect3)
+
+save_surface(screen, "moonpanel_background")
+save_metadata("moonpanel_background", hitboxes=[rect], costumes=["moonpanel_background"])
+

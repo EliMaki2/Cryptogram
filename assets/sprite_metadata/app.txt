@@ -1,0 +1,2 @@
+hitbox= Left:5, Top:5, Width:60, Height:60
+costume=app_moonpanel

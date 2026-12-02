@@ -6,32 +6,26 @@ import time
 
 pygame.init()
 
-colors = [(50, 50, 50),  (50, 100, 50),  (50, 150, 50),  (50, 200, 50),
-          (100, 50, 50), (100, 100, 50), (100, 150, 50), (100, 200, 50),
-          (150, 50, 50), (150, 100, 50), (150, 150, 50), (150, 200, 50),
-          (200, 50, 50), (200, 100, 50), (200, 150, 50), (200, 200, 50),
+difficulty = 1
 
-          (50, 50, 100),  (50, 100, 100),  (50, 150, 100),  (50, 200, 100),
-          (100, 50, 100), (100, 100, 100), (100, 150, 100), (100, 200, 100),
-          (150, 50, 100), (150, 100, 100), (150, 150, 100), (150, 200, 100),
-          (200, 50, 100), (200, 100, 100), (200, 150, 100), (200, 200, 100),
+colors = [(50, 50, 50),  (50, 100, 50),  (50, 150, 50),
+          (100, 50, 50), (100, 100, 50), (100, 150, 50),
+          (150, 50, 50), (150, 100, 50), (150, 150, 50),
 
-          (50, 50, 150),  (50, 100, 150),  (50, 150, 150),  (50, 200, 150),
-          (100, 50, 150), (100, 100, 150), (100, 150, 150), (100, 200, 150),
-          (150, 50, 150), (150, 100, 150), (150, 150, 150), (150, 200, 150),
-          (200, 50, 150), (200, 100, 150), (200, 150, 150), (200, 200, 150),
+          (50, 50, 100),  (50, 100, 100),  (50, 150, 100),
+          (100, 50, 100), (100, 100, 100), (100, 150, 100),
+          (150, 50, 100), (150, 100, 100), (150, 150, 100),
 
-          (50, 50, 200),  (50, 100, 200),  (50, 150, 200),  (50, 200, 200),
-          (100, 50, 200), (100, 100, 200), (100, 150, 200), (100, 200, 200),
-          (150, 50, 200), (150, 100, 200), (150, 150, 200), (150, 200, 200),
-          (200, 50, 200), (200, 100, 200), (200, 150, 200), (200, 200, 200)
+          (50, 50, 150),  (50, 100, 150),  (50, 150, 150),
+          (100, 50, 150), (100, 100, 150), (100, 150, 150),
+          (150, 50, 150), (150, 100, 150), (150, 150, 150), 
           ]
 
 active_upgrades = ["Moonpanel_Spatial", "Moonpanel_Orbital", "Moonpanel_Dots"]
 
 class Moonpanel(Window):
     def __init__(self, width, height, x, y, color=(50,100,50), ui_tint=(200,200,200), difficulty=1):
-        super().__init__(width, height, x, y, True, False, True, ui_tint)
+        super().__init__(width, height, x, y, True, False, True, ui_tint, timer=600)
         self.difficulty = difficulty
         if self.difficulty < 300:
             if self.difficulty < 100:
@@ -169,12 +163,17 @@ class Moonpanel(Window):
         self.grid[self.end[0]][self.end[1]] = "e"
 
     def initialize_sprites(self):
-        self.sprites: dict = {"Paths": [], "Cells": [], "Start": [], "End": [], "Dots": [], "Orbits": [], "Animation": []}
+        self.sprites: dict = {"Background": [], "Paths": [], "Cells": [], "Start": [], "End": [], "Dots": [], "Orbits": [], "Animation": []}
         cell_width = self.width // (self.grid_x+1)
         cell_height = self.height // (self.grid_y+1)
         path_x_scale = cell_width / 100
         path_y_scale = cell_height / 100
         self.animation_base_scale = (path_x_scale, path_y_scale)
+
+        for x in range((self.width//100)+2):
+            for y in range((self.height//100)+2):
+                sprite = create_sprite("moonpanel_background", (x)*100, (y)*100, scale_x=1, scale_y=1, tint=(round(self.color[0]*.2), round(self.color[1]*.2), round(self.color[2]*.2)))
+                self.sprites["Background"].append((sprite, (x, y)))
 
         for col in range(self.grid_x):
             for row in range(self.grid_y):
@@ -207,7 +206,7 @@ class Moonpanel(Window):
         self.sprites["End"].append((sprite, (self.end[0], self.end[1])))
 
         for dot in self.dots:
-            sprite = create_sprite("moonpanel_dot", (dot[0]+1)*cell_width, (dot[1]+1)*cell_height, scale_x=path_x_scale, scale_y=path_y_scale)
+            sprite = create_sprite("moonpanel_dot", (dot[0]+1)*cell_width, (dot[1]+1)*cell_height, scale_x=path_x_scale*.5, scale_y=path_y_scale*.5)
             self.sprites["Dots"].append((sprite, (dot[0], dot[1])))
 
         for orbit in self.orbits:
@@ -226,13 +225,12 @@ class Moonpanel(Window):
 
     def event_loop(self, event):
         super().event_loop(event)
-        if self.finished_count < 0:
+        if self.finished_count > 0:
             return
         if event.type == pygame.MOUSEBUTTONDOWN:
             if self.mousedown:
                 self.mousedown = False
                 self.visited.clear()
-                self.update_animation()
             else:
                 mouse_pos = pygame.mouse.get_pos()
                 mouse_pos = self.get_position_local(mouse_pos)
@@ -279,7 +277,7 @@ class Moonpanel(Window):
                     if (cell_col, cell_row) == (col, row):
                         sprite.change_costume(0)
 
-            self.update_animation()
+        self.update_animation()
 
     def update_animation(self):
         cell_width = self.width // (self.grid_x + 1)
@@ -319,6 +317,13 @@ class Moonpanel(Window):
 
     def update_loop(self):
         super().update_loop()
+        for sprite, (col, row) in self.sprites["Background"]:
+            sprite.x += 2
+            sprite.y += 1
+            if sprite.x > self.width + 100:
+                sprite.x = -100
+            if sprite.y > self.height + 100:
+                sprite.y = -100
         for cell in self.sprites["Cells"]:
             sprite, (cell_col, cell_row) = cell
             if (cell_col, cell_row) in self.visited:
@@ -346,13 +351,15 @@ class Moonpanel(Window):
             else:
                 sprite.change_costume(0)
 
-        progress = self.animation_frame / self.max_animation_frames
+        progress = (self.animation_frame) / (self.max_animation_frames)
+        if progress < 0:
+            progress = 0
         for sprite, (col, row) in self.sprites["Animation"]:
-            sprite.scale_x = self.animation_base_scale[0] * progress
-            sprite.scale_y = self.animation_base_scale[1] * progress
+            sprite.scale_x = self.animation_base_scale[0] * progress+0.1
+            sprite.scale_y = self.animation_base_scale[1] * progress+0.1
         self.animation_frame += 1
         if self.animation_frame > self.max_animation_frames:
-            self.animation_frame = 0
+            self.animation_frame = -10
 
         if self.end in self.visited:
             dots_check = True
@@ -361,7 +368,10 @@ class Moonpanel(Window):
                     dots_check = False
                     for sprite, (col, row) in self.sprites["Dots"]:
                         if (col, row) == dot:
-                            sprite.change_costume(1)
+                            if self.animation_frame < self.max_animation_frames/2:
+                                sprite.change_costume(1)
+                            else:
+                                sprite.change_costume(0)
             orbital_check = True
             for orbital in self.orbits:
                 orbit_amount = 0
@@ -377,7 +387,10 @@ class Moonpanel(Window):
                     orbital_check = False
                     for sprite, (col, row) in self.sprites["Orbits"]:
                         if (col, row) == (orbital[0], orbital[1]):
-                            sprite.change_costume(orbital[2]*2+1)
+                            if self.animation_frame < self.max_animation_frames/2:
+                                sprite.change_costume(orbital[2]*2+1)
+                            else:
+                                sprite.change_costume(orbital[2]*2)
             if orbital_check and dots_check:
                 if self.finished_count == 0:
                     self.finished_count = 30
@@ -397,19 +410,19 @@ class Moonpanel(Window):
             self.closing = True
 
 
-# class Moonpanel_App(App):
-#     def __init__(self):
-#         super().__init__(import_image("moonpanel_app"), Moonpanel(800, 800, 0, 0, random.choice(colors)), 0, 0)
+class Moonpanel_App(App):
+    def __init__(self):
+        super().__init__(import_image("app_moonpanel"), Moonpanel(800, 800, 100, 100, random.choice(colors)), 0, 0)
 
-#     def open_window(self):
-#         window = Moonpanel(800, 800, 0, 0, random.choice(colors))
-#         window.generate_grid()
-#         window.initialize_sprites()
-#         Pyscreen.windows.append(window)
+    def open_window(self):
+        window = Moonpanel(800, 800, 100, 100, random.choice(colors), difficulty = difficulty)
+        window.generate_grid()
+        window.initialize_sprites()
+        Pyscreen.windows.append(window)
 
 if __name__ == "__main__":
-    # moonpanel_app_instance = Moonpanel_App()
-    # Pyscreen.apps.append(moonpanel_app_instance)
+    moonpanel_app_instance = Moonpanel_App()
+    Pyscreen.apps.append(moonpanel_app_instance)
 
     test_window = Moonpanel(800, 800, 0, 0, random.choice(colors))
     test_window.generate_grid()

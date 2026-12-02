@@ -131,6 +131,22 @@ pygame.draw.rect(screen, light_color, small_rect)
 pygame.draw.rect(screen, dark_color, rect, 2)
 save_surface(screen, "window_detail_button_detailed")
 save_metadata("window_detail_button", hitboxes=[rect], costumes=["window_detail_button", "window_detail_button_detailed"])
+
+screen = reset_screen(screen)
+step_amount = 16
+step_length = (2*3.14)/step_amount
+rect = pygame.Rect(10, 35, 50, 50)
+pygame.draw.circle(screen, dark_color, (35, 60), 26)
+save_surface(screen, "timer_0")
+costumes = ["timer_0"]
+for step in range(step_amount):
+    start_angle = (step+(step_amount//4)) * step_length
+    end_angle = (step+1+(step_amount//4)) * step_length
+    pygame.draw.arc(screen, light_color, rect, start_angle, end_angle, 20)
+    save_surface(screen, f"timer_{step+1}")
+    costumes.append(f"timer_{step+1}")
+save_metadata("timer", hitboxes=[rect], costumes=costumes)
+
 #Screen Sprites End
 save_generation_command("screen_sprites", comments = ("#Screen Sprites Start", "#Screen Sprites End"))
 
@@ -139,6 +155,7 @@ save_generation_command("screen_sprites", comments = ("#Screen Sprites Start", "
 deactive_color = (50, 50, 50)
 active_color = (200, 200, 200)
 error_color = (100, 30, 30)
+dim_color = (20, 20, 20)
 black_color = (5, 5, 5)
 
 screen = reset_screen(screen, 20, 20)
@@ -251,5 +268,28 @@ points = [(5, 20), (20, 5), (35, 20), (20, 35)]
 pygame.draw.polygon(screen, active_color, points, 3)
 save_surface(screen, "moonpanel_movement_end_animation") 
 save_metadata("moonpanel_movement_animation", hitboxes=[rect], costumes=["moonpanel_movement_avalible_animation", "moonpanel_movement_undo_animation", "moonpanel_movement_start_animation", "moonpanel_movement_end_animation"])
+
+screen = reset_screen(screen, 100, 100)
+rect = pygame.Rect(0, 0, 100, 100)
+rect2 = pygame.Rect(50, 0, 50, 50)
+rect3 = pygame.Rect(0, 50, 50, 50)
+pygame.draw.rect(screen, dim_color, rect)
+pygame.draw.rect(screen, black_color, rect2)
+pygame.draw.rect(screen, black_color, rect3)
+
+save_surface(screen, "moonpanel_background")
+save_metadata("moonpanel_background", hitboxes=[rect], costumes=["moonpanel_background"])
+
 #Moonpanel Sprites End
 save_generation_command("Moonpanel Sprites", comments=("#Moonpanel Sprites Start", "#Moonpanel Sprites End"))
+
+#AppSprites Start
+screen = reset_screen(screen, 70, 70)
+rect = pygame.Rect(5, 5, 60, 60)
+pygame.draw.rect(screen, (50, 50, 50), rect)
+for i in range(1,7):
+    pygame.draw.line(screen, (100, 100, 200), (i * 9.9, 9), (i * 9.9, 59), 2)
+    pygame.draw.line(screen, (100, 100, 200), (9, i * 9.9), (59, i * 9.9), 2)
+save_surface(screen, "app_moonpanel")
+save_metadata("app", hitboxes=[rect], costumes=["app_moonpanel"])
+#AppSprites End

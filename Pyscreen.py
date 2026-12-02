@@ -16,7 +16,7 @@ print(f"User screen size: width={user_width}, height={user_height}, target_width
 screen = pygame.display.set_mode((target_width*width_ratio, target_height*height_ratio))
 
 def import_image(name, colorkey=(1, 1, 1)):
-    image = pygame.image.load(f"assets/{name}.png")
+    image = pygame.image.load(f"assets/sprite_images/{name}.png")
     image.set_colorkey(colorkey)
     return image
 
@@ -187,7 +187,7 @@ def create_sprite(name, x, y, tint=(0,0,0), scale=1, rotation=0, pivot=(0,0), sc
     return sprite
 
 class Window:
-    def __init__(self, width, height, x, y, draggable=True, resizable=True, closable=True, detailable=True, ui_tint=(200,200,200), sprites: dict[str, list[Sprite]]={}):
+    def __init__(self, width, height, x, y, draggable=True, resizable=True, closable=True, detailable=True, ui_tint=(200,200,200), sprites: dict[str, list[Sprite]]={}, timer = -1):
         self.width = width
         self.height = height
         self.x = x
@@ -206,7 +206,9 @@ class Window:
         self.drag_offset = (0, 0)
         self.animation_frame = 0
         self.ui_tint = ui_tint
-        self.ui_elements = {"topbar": create_sprite("window_topbar", 0, 0), "rightbar": create_sprite("window_rightbar", 0, 0), "leftbar": create_sprite("window_leftbar", 0, 0), "bottombar": create_sprite("window_bottombar", 0, 0), "resize_button": create_sprite("window_resize_button", 0, 0), "close_button": create_sprite("window_close_button", 0, 0), "detail_button": create_sprite("window_detail_button", 0, 0)}
+        self.ui_elements = {"topbar": create_sprite("window_topbar", 0, 0), "rightbar": create_sprite("window_rightbar", 0, 0), "leftbar": create_sprite("window_leftbar", 0, 0), "bottombar": create_sprite("window_bottombar", 0, 0), "resize_button": create_sprite("window_resize_button", 0, 0), "close_button": create_sprite("window_close_button", 0, 0), "detail_button": create_sprite("window_detail_button", 0, 0), "timer": create_sprite("timer", 0, 0)}
+        self.timer = timer
+        self.max_time = timer
 
     def get_screen(self):
         return self.screen
@@ -278,6 +280,8 @@ class Window:
             ui.blit(self.ui_elements["close_button"].image, (self.width - self.ui_elements["close_button"].image.get_width(), 0))
         if self.resizable:
             ui.blit(self.ui_elements["resize_button"].image, (self.width - self.ui_elements["resize_button"].image.get_width(), self.height - self.ui_elements["resize_button"].image.get_height()))
+        if self.timer != -1:
+            ui.blit(self.ui_elements["timer"].image, (0, 0))
         ui.fill(self.ui_tint, special_flags=pygame.BLEND_RGB_MULT)
         selection = pygame.Surface((self.width, self.height), pygame.SRCALPHA)
         selection.fill((255, 255, 200, 50))  # Semi-transparent overlay for selection effect
@@ -293,6 +297,14 @@ class Window:
         target_surface.blit(self.screen, (0, 0))
 
     def update_loop(self):
+        global selected_window
+        if selected_window == self:
+            if self.timer != -1:
+                self.timer -= 1
+            if self.timer == 0:
+                self.closing = True
+        if self.timer != -1:
+            self.ui_elements["timer"].change_costume(round(self.timer / self.max_time * (len(self.ui_elements["timer"].costumes)-1)))
         if self.dragging:
             mouse_pos = pygame.mouse.get_pos()
             mouse_x, mouse_y = point_to_logical(mouse_pos)
@@ -310,10 +322,12 @@ class Window:
             self.y = max(0, min(self.y, target_height - self.height))
         if self.detail_toggle:
             for key in self.ui_elements:
-                self.ui_elements[key].change_costume(1)
+                if not key == "timer":
+                    self.ui_elements[key].change_costume(1)
         else:
             for key in self.ui_elements:
-                self.ui_elements[key].change_costume(0)
+                if not key == "timer":
+                    self.ui_elements[key].change_costume(0)
 
     def event_loop(self, event):
         global selected_window, mouse_down
@@ -358,7 +372,11 @@ class App:
         return False 
 
     def open_window(self):
-        windows.append(Window(self.window_to_open.width, self.window_to_open.height, self.window_to_open.x, self.window_to_open.y, ui_tint=self.window_to_open.ui_tint))
+        window = Window(self.window_to_open.width, self.window_to_open.height, self.window_to_open.x, self.window_to_open.y, ui_tint=self.window_to_open.ui_tint)
+        global selected_window
+        if not selected_window:
+            selected_window = window
+        windows.append(window)
 
     def draw_loop(self,screen:pygame.Surface):
         image = pygame.Surface((self.size, self.size), pygame.SRCALPHA)
@@ -419,17 +437,6 @@ def event_screen_loop(event):
 
 def draw_screen_loop(target_surface, width_scale, height_scale):
     target_surface.fill((50, 50, 50))
-    for window in windows:
-        window_surface = pygame.Surface((window.width, window.height))
-        window.draw_loop(window_surface)
-        scaled_surface = pygame.transform.scale(
-            window_surface,
-            (int(window.width * width_scale), int(window.height * height_scale))
-        )
-        target_surface.blit(
-            scaled_surface,
-            (int(window.x * width_scale), int(window.y * height_scale))
-        )
     for app in apps:
         app_surface = pygame.Surface((app.size, app.size), pygame.SRCALPHA)
         app.draw_loop(app_surface)
@@ -440,6 +447,17 @@ def draw_screen_loop(target_surface, width_scale, height_scale):
         target_surface.blit(
             scaled_app_surface,
             (int(app.x * width_scale), int(app.y * height_scale))
+        )
+    for window in windows:
+        window_surface = pygame.Surface((window.width, window.height))
+        window.draw_loop(window_surface)
+        scaled_surface = pygame.transform.scale(
+            window_surface,
+            (int(window.width * width_scale), int(window.height * height_scale))
+        )
+        target_surface.blit(
+            scaled_surface,
+            (int(window.x * width_scale), int(window.y * height_scale))
         )
 
 if __name__ == "__main__":
